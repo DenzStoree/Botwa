@@ -1,0 +1,7 @@
+// order.js
+module.exports = {
+  handleButton: async (sock, msg, id) => {
+    const sender = msg.key.remoteJid;
+    await sock.sendMessage(sender, { text: `Kamu menekan tombol Order (ID: ${id})` });
+  }
+};

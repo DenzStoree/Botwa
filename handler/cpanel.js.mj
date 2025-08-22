@@ -1,0 +1,261 @@
+const prefix = "cpanel_";
+const { generateWAMessageFromContent, proto } = require('@whiskeysockets/baileys')
+const pendingPanel = {}; // Menyimpan pilihan sementara user
+
+module.exports = {
+  handleButton: async (sock, msg, id) => {
+    const sender = msg.key.remoteJid;
+
+    if (id === 'buat_panel') {
+      pendingPanel[sender] = { step: 'ram' };
+
+      await sock.sendMessage(sender, {
+        text: 'Pilih RAM:',
+        interactiveButtons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: 'Pilih RAM',
+            sections: [{
+              menu: 'pilih_ram',
+              highlight_label: 'RAM',
+              rows: [
+                { header: '1GB', title: 'RAM 1GB', description: 'Kecil', id: prefix + 'ram_1024' },
+                { header: '2GB', title: 'RAM 2GB', description: 'Sedang', id: prefix + 'ram_2048' },
+                { header: '4GB', title: 'RAM 4GB', description: 'Besar', id: prefix + 'ram_4096' }
+              ]
+            }]
+          })
+        }]
+      });
+    }
+
+    // RAM
+    else if (id.startsWith(prefix + 'ram_')) {
+      const ram = id.split('_')[2];
+      pendingPanel[sender] = { ram, step: 'disk' };
+
+      await sock.sendMessage(sender, {
+        text: 'Pilih DISK:',
+        interactiveButtons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: 'Pilih Disk',
+            sections: [{
+              menu: 'pilih_disk',
+              highlight_label: 'DISK',
+              rows: [
+                { header: '5GB', title: 'Disk 5GB', id: prefix + 'disk_5120' },
+                { header: '10GB', title: 'Disk 10GB', id: prefix + 'disk_10240' },
+                { header: '20GB', title: 'Disk 20GB', id: prefix + 'disk_20480' }
+              ]
+            }]
+          })
+        }]
+      });
+    }
+
+    // DISK
+    else if (id.startsWith(prefix + 'disk_')) {
+      const disk = id.split('_')[2];
+      pendingPanel[sender].disk = disk;
+      pendingPanel[sender].step = 'cpu';
+
+      await sock.sendMessage(sender, {
+        text: 'Pilih CPU:',
+        interactiveButtons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: 'Pilih CPU',
+            sections: [{
+              menu: 'pilih_cpu',
+              highlight_label: 'CPU',
+              rows: [
+                { header: '25%', title: '25%', id: prefix + 'cpu_25' },
+                { header: '50%', title: '50%', id: prefix + 'cpu_50' },
+                { header: '100%', title: '100%', id: prefix + 'cpu_100' }
+              ]
+            }]
+          })
+        }]
+      });
+    }
+
+    // CPU
+    else if (id.startsWith(prefix + 'cpu_')) {
+      const cpu = id.split('_')[2];
+      pendingPanel[sender].cpu = cpu;
+      pendingPanel[sender].step = 'username';
+
+      await sock.sendMessage(sender, { text: 'Masukkan username panel:' });
+    }
+  },
+
+  handleText: async (sock, msg) => {
+    const sender = msg.key.remoteJid;
+    const text = msg.message?.conversation;
+
+    const session = pendingPanel[sender];
+    if (!session || !session.step) return;
+
+    if (session.step === 'username') {
+      session.username = text;
+      session.step = 'password';
+      return await sock.sendMessage(sender, { text: 'Masukkan password panel:' });
+    }
+
+    if (session.step === 'password') {
+      session.password = text;
+
+      // Kirim ke API pakai axios
+           const { ram, disk, cpu, username, password } = pendingPanel[sender];
+      delete pendingPanel[sender];
+      const domain = "https://denzoffcprivatpanel.digital-server.web.id";
+      const apikey = "ptla_qnrf4Zi2UL0uonNyv6WRmQ9nJFYcwAIqHNSecjQntze";
+
+      let egg = "15"
+let loc = "1"
+ 
+// sini anjj
+let email = username +"@denz.com"
+let name = username//+crypto.randomBytes(2).toString('hex')
+let f = await fetch(domain + "/api/application/users", {
+"method": "POST",
+"headers": {
+"Accept": "application/json",
+"Content-Type": "application/json",
+"Authorization": "Bearer " + apikey
+},
+"body": JSON.stringify({
+"email": email,
+"username": session.password,
+"first_name": name,
+"last_name": "Server",
+"language": "en",
+"password": password.toString()
+})
+})
+
+let data = await f.json();
+if (data.errors) return reply(JSON.stringify(data.errors[0], null, 2))
+let user = data.attributes
+let desc = new Date().toISOString().split("T")[0];
+let usr_id = user.id
+let f1 = await fetch(domain + "/api/application/nests/5/eggs/" + egg, {
+"method": "GET",
+"headers": {
+"Accept": "application/json",
+"Content-Type": "application/json",
+"Authorization": "Bearer " + apikey
+}
+})
+let data2 = await f1.json();
+let startup_cmd = data2.attributes.startup
+let f2 = await fetch(domain + "/api/application/servers", {
+"method": "POST",
+"headers": {
+"Accept": "application/json",
+"Content-Type": "application/json",
+"Authorization": "Bearer " + apikey
+},
+"body": JSON.stringify({
+"name": name,
+"description": desc,
+"user": usr_id,
+"egg": parseInt(egg),
+"docker_image": "ghcr.io/parkervcp/yolks:nodejs_18",
+"startup": startup_cmd,
+"environment": {
+"INST": "npm",
+"USER_UPLOAD": "0",
+"AUTO_UPDATE": "0",
+"CMD_RUN": "npm start"
+},
+"limits": {
+"memory": ram,
+"swap": 0,
+"disk": disk,
+"io": 500,
+"cpu": cpu
+},
+"feature_limits": {
+"databases": 5,
+"backups": 5,
+"allocations": 5
+},
+deploy: {
+locations: [parseInt(loc)],
+dedicated_ip: false,
+port_range: [],
+},
+})
+})
+let result = await f2.json()
+var orang
+if (msg.key.participant){
+orang = sender
+await sock.sendMessage(sender, {
+          text: "sukses"
+        });
+} else {
+orang = sender
+}
+const teks = `
+*✅ PANEL BERHASIL DIBUAT*
+
+*⚠️ Penting!*
+• Simpan data ini baik-baik.
+• Chat ini hanya dikirim 1x.
+• Garansi 10 hari, wajib ada bukti pembelian.
+`;
+const content = {
+  viewOnceMessage: {
+    message: {
+      messageContextInfo: {},
+      interactiveMessage: {
+        body: { text: teks },
+        footer: { text: "Denz Storex - Panel Generator" },
+        header: {
+          title: "🎉 Panel Telah Dibuat",
+          hasMediaAttachment: false
+        },
+        nativeFlowMessage: {
+          buttons: [
+  {
+            name: "cta_copy",
+            buttonParamsJson: JSON.stringify({
+              display_text: "Copy Nomor",
+              id: "copy_nomor",
+              copy_code: user.username
+            })
+            },
+              {
+            name: "cta_copy",
+            buttonParamsJson: JSON.stringify({
+              display_text: "PASSWORD COPY",
+              id: "copy_nomor",
+              copy_code: password 
+            })
+            },
+            {
+              name: "cta_url",
+              buttonParamsJson: JSON.stringify({
+                display_text: "🌐 Login Panel",
+                url: domain,
+                merchant_url: domain
+              })
+            }
+          ]
+        }
+      }
+    }
+  }
+};
+const msgContent = generateWAMessageFromContent(sender, content, {
+  userJid: sender,
+  quoted: msg
+});
+
+await sock.relayMessage(sender, msgContent.message, { messageId: msgContent.key.id });
+    }
+  }
+};

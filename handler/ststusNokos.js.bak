@@ -1,0 +1,138 @@
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+const axios = require("axios");
+
+const apikeynokos = "DgXN8EhdGQHbJ3OyC1nowTiF7IWAuc";
+const pendingStatus = new Map();
+
+function formatStruk(data) {
+  return `🧾 *Status Pesanan:*\nID: ${data.id}\nStatus: ${data.status}\nNomor: ${data.number}\nSMS: ${data.sms}\nService: ${data.service_name}`;
+}
+
+module.exports = {
+  pendingStatus,
+
+  handleMenu: async (sock, msg) => {
+    const sender = msg.key.remoteJid;
+    pendingStatus.set(sender, { stage: "wait_order_id" });
+    return sock.sendMessage(sender, {
+      text: "Silakan kirim *Order ID* nomor yang ingin dicek statusnya."
+    }, { quoted: msg });
+  },
+
+  handleButton: async (sock, msg, id) => {
+    const sender = msg.key.remoteJid;
+
+    if (id === "status_nokos") {
+      pendingStatus.set(sender, { stage: "wait_order_id" });
+      return sock.sendMessage(sender, {
+        text: "Silakan kirim *Order ID* nomor yang ingin dicek statusnya."
+      }, { quoted: msg });
+    }
+
+    if (id.startsWith("refresh_status_")) {
+      const orderId = id.replace("refresh_status_", "");
+      return await module.exports.sendStatus(sock, sender, orderId, msg);
+    }
+
+    if (id.startsWith("copy_struk_")) {
+      // Tombol copy hanya trigger WA native copy, cukup kasih info
+      return sock.sendMessage(sender, {
+        text: "Struk sudah siap disalin. Tekan dan tahan teks lalu pilih Salin."
+      }, { quoted: msg });
+    }
+
+    return sock.sendMessage(sender, { text: "Tombol tidak dikenal." });
+  },
+
+  handleMessage: async (sock, msg) => {
+    const sender = msg.key.remoteJid;
+    const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || "";
+    if (!pendingStatus.has(sender)) return false;
+
+    const state = pendingStatus.get(sender);
+
+    if (state.stage === "wait_order_id") {
+      const orderId = text.trim();
+
+      if (!orderId) return false; // Jangan tanggapi pesan kosong
+
+      if (orderId.length < 3) {
+        await sock.sendMessage(sender, {
+          text: "Order ID terlalu pendek. Silakan kirim ID yang benar."
+        });
+        return true;
+      }
+
+      pendingStatus.delete(sender); // Clear dulu biar gak bentrok request berikutnya
+
+      // Request status ke API dan kirim hasil
+      await module.exports.sendStatus(sock, sender, orderId, msg);
+      return true;
+    }
+
+    return false;
+  },
+
+  sendStatus: async (sock, sender, orderId, quotedMsg) => {
+    try {
+      const url = `https://virtusim.com/api/json.php?api_key=${apikeynokos}&action=status&id=${orderId}`;
+      const res = await axios.get(url);
+      const data = res.data;
+
+      if (!data.status) {
+        await sock.sendMessage(sender, {
+          text: `Gagal cek status:\n${data.msg || "Tidak diketahui."}`
+        }, { quoted: quotedMsg });
+        return;
+      }
+
+      const struk = formatStruk(data.data);
+
+      const buttons = [
+        {
+          name: "cta_copy",
+          buttonParamsJson: JSON.stringify({
+            display_text: "Copy Struk",
+            id: `copy_struk_${orderId}`,
+            copy_code: struk
+          })
+        },
+        {
+          name: "simple_button",
+          buttonParamsJson: JSON.stringify({
+            display_text: "Refresh",
+            id: `refresh_status_${orderId}`
+          })
+        }
+      ];
+
+      const content = {
+        viewOnceMessage: {
+          message: {
+            interactiveMessage: proto.Message.InteractiveMessage.create({
+              body: { text: struk },
+              footer: { text: "Denz Kroco Store" },
+              header: {
+                title: `Status Pesanan #${orderId}`,
+                hasMediaAttachment: false
+              },
+              nativeFlowMessage: { buttons }
+            })
+          }
+        }
+      };
+
+      const msgContent = generateWAMessageFromContent(sender, content, {
+        userJid: sender,
+        quoted: quotedMsg
+      });
+
+      await sock.relayMessage(sender, msgContent.message, { messageId: msgContent.key.id });
+
+    } catch (err) {
+      await sock.sendMessage(sender, {
+        text: `Error cek status: ${err.message}`
+      }, { quoted: quotedMsg });
+    }
+  }
+};

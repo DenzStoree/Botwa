@@ -1,0 +1,275 @@
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys"); const axios = require("axios");
+
+const API_ID = "20938"; // Ganti dengan ID asli 
+const API_KEY = "axfcdq-og9k7n-lhlw8w-9ragge-frmilq"; // Ganti dengan KEY asli
+
+let layananCache = []; const dataUser = {};
+
+module.exports = { handleMenu: async (sock, msg) => { return await module.exports.handleButton(sock, msg, "order_fayupedia"); },
+
+handleButton: async (sock, msg, id) => { const sender = msg.key.remoteJid;
+
+if (id === "order_fayupedia") {
+  try {
+    const res = await axios.post("https://www.fayupedia.id/api/services", {
+      api_id: API_ID,
+      api_key: API_KEY
+    });
+
+    if (!res.data.status) throw new Error(res.data.msg);
+
+    layananCache = res.data.services;
+
+    const platforms = [
+      ...new Set(
+        layananCache.map((item) => item.category.split(" ")[0])
+      )
+    ];
+
+    const sections = [
+      {
+        title: "Pilih Platform",
+        rows: platforms.map((p) => ({
+          title: p,
+          id: `pilih_platform_${p}`
+        }))
+      }
+    ];
+
+    const buttons = [
+      {
+        name: "single_select",
+        buttonParamsJson: JSON.stringify({
+          title: "Order Sosmed - Pilih Platform",
+          sections
+        })
+      }
+    ];
+
+    const content = {
+      viewOnceMessage: {
+        message: {
+          interactiveMessage: proto.Message.InteractiveMessage.create({
+            body: { text: "Silakan pilih platform yang ingin kamu gunakan:" },
+            footer: { text: "Fayupedia Order" },
+            header: { title: "ORDER SOSMED", hasMediaAttachment: false },
+            nativeFlowMessage: { buttons }
+          })
+        }
+      }
+    };
+
+    const msgContent = generateWAMessageFromContent(sender, content, {
+      userJid: sender,
+      quoted: msg
+    });
+
+    return await sock.relayMessage(sender, msgContent.message, {
+      messageId: msgContent.key.id
+    });
+  } catch (e) {
+    console.error(e);
+    return await sock.sendMessage(sender, { text: "Gagal ambil data layanan." });
+  }
+}
+
+if (id.startsWith("pilih_platform_")) {
+  const platform = id.replace("pilih_platform_", "");
+  const filteredKategori = [
+    ...new Set(
+      layananCache
+        .filter((s) => s.category.startsWith(platform))
+        .map((s) => s.category)
+    )
+  ];
+
+  dataUser[sender] = { platform, step: "kategori" };
+
+  const sections = [
+    {
+      title: "Pilih Kategori",
+      rows: filteredKategori.map((k) => ({
+        title: k,
+        id: `pilih_kategori_${k}`
+      }))
+    }
+  ];
+
+  const buttons = [
+    {
+      name: "single_select",
+      buttonParamsJson: JSON.stringify({
+        title: "Order Sosmed - Pilih Kategori",
+        sections
+      })
+    }
+  ];
+
+  const content = {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: { text: "Silakan pilih kategori layanan:" },
+          footer: { text: "Fayupedia Order" },
+          header: { title: "PILIH KATEGORI", hasMediaAttachment: false },
+          nativeFlowMessage: { buttons }
+        })
+      }
+    }
+  };
+
+  const msgContent = generateWAMessageFromContent(sender, content, {
+    userJid: sender,
+    quoted: msg
+  });
+
+  return await sock.relayMessage(sender, msgContent.message, {
+    messageId: msgContent.key.id
+  });
+}
+
+if (id.startsWith("pilih_kategori_")) {
+  const kategori = id.replace("pilih_kategori_", "");
+  dataUser[sender].kategori = kategori;
+  dataUser[sender].step = "layanan";
+
+  const layanan = layananCache.filter((s) => s.category === kategori);
+
+  const sections = [
+    {
+      title: "Pilih Layanan",
+      rows: layanan.map((l) => ({
+        title: l.name,
+        description: `Rp${l.price} | Min: ${l.min} - Max: ${l.max}`,
+        id: `pilih_layanan_${l.id}`
+      }))
+    }
+  ];
+
+  const buttons = [
+    {
+      name: "single_select",
+      buttonParamsJson: JSON.stringify({
+        title: "Order Sosmed - Pilih Layanan",
+        sections
+      })
+    }
+  ];
+
+  const content = {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: { text: "Silakan pilih layanan yang kamu inginkan:" },
+          footer: { text: "Fayupedia Order" },
+          header: { title: "PILIH LAYANAN", hasMediaAttachment: false },
+          nativeFlowMessage: { buttons }
+        })
+      }
+    }
+  };
+
+  const msgContent = generateWAMessageFromContent(sender, content, {
+    userJid: sender,
+    quoted: msg
+  });
+
+  return await sock.relayMessage(sender, msgContent.message, {
+    messageId: msgContent.key.id
+  });
+}
+
+if (id.startsWith("pilih_layanan_")) {
+  const layananId = parseInt(id.replace("pilih_layanan_", ""));
+  dataUser[sender].service = layananId;
+  dataUser[sender].step = "jumlah";
+
+  const jumlahOptions = [100, 1000, 10000];
+
+  const jumlahButtons = [
+    {
+      name: "quick_reply",
+      buttonParamsJson: JSON.stringify({
+        displayText: "Pilih Jumlah",
+        options: jumlahOptions.map(j => ({
+          displayText: `${j}`,
+          id: `input_jumlah_${j}`
+        }))
+      })
+    }
+  ];
+
+  const content = {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: { text: "Silakan pilih jumlah pesanan:" },
+          footer: { text: "Fayupedia Order" },
+          header: { title: "PILIH JUMLAH", hasMediaAttachment: false },
+          nativeFlowMessage: { buttons: jumlahButtons }
+        })
+      }
+    }
+  };
+
+  const msgContent = generateWAMessageFromContent(sender, content, {
+    userJid: sender,
+    quoted: msg
+  });
+
+  return await sock.relayMessage(sender, msgContent.message, {
+    messageId: msgContent.key.id
+  });
+}
+
+if (id.startsWith("input_jumlah_")) {
+  const jumlah = parseInt(id.replace("input_jumlah_", ""));
+  dataUser[sender].jumlah = jumlah;
+  dataUser[sender].step = "target";
+  return await sock.sendMessage(sender, { text: "Masukkan target (username/link):" });
+}
+
+if (id.startsWith("cek_status_")) {
+  const orderId = id.replace("cek_status_", "");
+  const { checkOrderStatus } = require("./statusChecker");
+  try {
+    const result = await checkOrderStatus(orderId);
+    return await sock.sendMessage(sender, { text: result }, { quoted: msg });
+  } catch (err) {
+    return await sock.sendMessage(sender, { text: "❌ Gagal cek status." });
+  }
+}
+
+},
+
+handleText: async (sock, msg) => { const sender = msg.key.remoteJid; const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text;
+
+if (!dataUser[sender] || dataUser[sender].step !== "target") return;
+
+const userData = dataUser[sender];
+userData.target = text;
+
+try {
+  const orderRes = await axios.post("https://www.fayupedia.id/api/order", {
+    api_id: API_ID,
+    api_key: API_KEY,
+    service: userData.service,
+    quantity: userData.jumlah,
+    target: userData.target
+  });
+
+  if (orderRes.data.status) {
+    await sock.sendMessage(sender, {
+      text: `✅ *Order Berhasil!*
+
+🆔 ID Pesanan: ${orderRes.data.order} 📦 Service ID: ${userData.service} 🎯 Target: ${userData.target} 📊 Jumlah: ${userData.jumlah}, buttons: [ { buttonId: cek_status_${orderRes.data.order}, buttonText: { displayText: '🔍 Cek Status' }, type: 1 } ], footer: "Klik tombol di bawah untuk cek status." }, { quoted: msg }); } else { await sock.sendMessage(sender, { text: ❌ Gagal Order: ${orderRes.data.msg}` }); }
+
+delete dataUser[sender];
+} catch (err) {
+  console.error(err);
+  await sock.sendMessage(sender, { text: "❌ Terjadi kesalahan saat melakukan order." });
+  delete dataUser[sender];
+}
+
+} };
+

@@ -1,0 +1,60 @@
+const { proto } = require('@whiskeysockets/baileys');
+
+const layanan = {
+  instagram: [
+    "Instagram Like\n50 Like – Durasi 1 Menit\nRp500",
+    "Instagram Followers\n100 Followers – Instant\nRp1.500",
+    "Instagram Views\n1000 Views – Instant\nRp2.000"
+  ],
+  tiktok: [
+    "TikTok Like\n100 Like – Durasi 2 Menit\nRp1.000",
+    "TikTok Followers\n200 Followers – Instant\nRp2.500",
+    "TikTok Views\n5000 Views – Instant\nRp3.000"
+  ],
+  youtube: [
+    "YouTube Like\n100 Like – Instant\nRp2.000",
+    "YouTube Views\n1000 Views – Durasi 1 Jam\nRp2.500",
+    "YouTube Subscribers\n100 Subs – Non Drop\nRp10.000"
+  ]
+};
+
+module.exports = {
+  handleButton: async (sock, msg, id) => {
+    const sender = msg.key.remoteJid;
+
+    // Kalau awal tekan LAYANAN SUNTIK
+    if (id === 'layanan_suntik') {
+      await sock.sendMessage(sender, {
+        text: "📌 Pilih kategori layanan suntik:",
+        interactiveMessage: {
+          body: { text: "Pilih platform yang ingin kamu suntik" },
+          footer: { text: "Denz Kroco Store" },
+          header: { title: "Kategori Suntik Sosmed" },
+          nativeFlowMessage: {
+            buttons: Object.keys(layanan).map((platform) => ({
+              name: "quick_reply",
+              buttonParamsJson: JSON.stringify({
+                display_text: platform.charAt(0).toUpperCase() + platform.slice(1),
+                id: `suntik_kategori_${platform}`
+              })
+            }))
+          }
+        }
+      });
+    }
+
+    // Kalau pilih kategori, misalnya id = suntik_kategori_instagram
+    if (id.startsWith('suntik_kategori_')) {
+      const kategori = id.replace('suntik_kategori_', '');
+
+      const daftar = layanan[kategori];
+      if (!daftar) return sock.sendMessage(sender, { text: "❌ Kategori tidak ditemukan." });
+
+      const layananText = daftar.map((item, idx) => `*${idx + 1}.* ${item}`).join('\n\n');
+
+      await sock.sendMessage(sender, {
+        text: `📋 Daftar layanan suntik untuk *${kategori.toUpperCase()}*:\n\n${layananText}`
+      });
+    }
+  }
+};

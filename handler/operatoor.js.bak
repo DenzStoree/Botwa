@@ -1,0 +1,100 @@
+const axios = require('axios');
+const { proto } = require('@whiskeysockets/baileys');
+
+const apikeynokos = 'DgXN8EhdGQHbJ3OyC1nowTiF7IWAuc';
+
+let cachedCountries = []; // simpan country list
+
+module.exports = {
+  handleButton: async (sock, msg, id) => {
+    const sender = msg.key.remoteJid;
+
+    // 1. Tampilkan list negara
+    if (id === 'operator_nokos') {
+      try {
+        const url = `https://virtusim.com/api/v2/json.php?api_key=${apikeynokos}&action=list_country`;
+        const res = await axios.get(url);
+        const countries = res.data.data;
+        cachedCountries = countries; // cache buat nanti mapping nama -> id
+
+        const sections = [
+          {
+            title: "Pilih Negara",
+            rows: countries.map(c => ({
+              title: c.country_name,
+              rowId: `operator_negara_${c.country_name.replace(/\s+/g, '_').toLowerCase()}`
+            }))
+          }
+        ];
+
+        await sock.sendMessage(sender, {
+          text: "Silakan pilih negara untuk melihat operator:",
+          footer: "Operator NOKOS",
+          title: "List Negara",
+          buttonText: "Pilih Negara",
+          sections
+        });
+
+      } catch (e) {
+        console.error(e);
+        await sock.sendMessage(sender, { text: 'Gagal mengambil daftar negara.' });
+      }
+      return;
+    }
+
+    // 2. Setelah pilih negara (pakai nama), munculkan operator
+    if (id.startsWith('operator_negara_')) {
+      const countryName = id.replace('operator_negara_', '').replace(/_/g, ' ').toLowerCase();
+
+      const country = cachedCountries.find(c => c.country_name.toLowerCase() === countryName);
+      if (!country) {
+        return await sock.sendMessage(sender, { text: 'Negara tidak ditemukan dari cache.' });
+      }
+
+      const countryId = country.id;
+      try {
+        const url = `https://virtusim.com/api/v2/json.php?api_key=${apikeynokos}&action=list_operator&country_id=${countryId}`;
+        const res = await axios.get(url);
+        const operators = res.data.data;
+
+        if (!operators || operators.length === 0) {
+          return await sock.sendMessage(sender, { text: 'Operator tidak ditemukan untuk negara ini.' });
+        }
+
+        const rows = operators.map(op => ({
+          title: op.operator_name || op.name || op.service_name,
+          rowId: `operator_order_${op.id}`
+        }));
+
+        await sock.sendMessage(sender, {
+          text: `Operator di ${country.country_name}:`,
+          footer: "Klik salah satu untuk info",
+          title: "Daftar Operator",
+          buttonText: "Pilih Operator",
+          sections: [{ title: "Operator", rows }]
+        });
+
+      } catch (e) {
+        console.error(e);
+        await sock.sendMessage(sender, { text: 'Gagal mengambil daftar operator.' });
+      }
+      return;
+    }
+
+    // 3. Setelah pilih operator
+    if (id.startsWith('operator_order_')) {
+      const operatorId = id.split('_')[2];
+      await sock.sendMessage(sender, {
+        text: `Kamu memilih operator dengan ID: ${operatorId}\n\nGunakan tombol order untuk melanjutkan pemesanan.`,
+        buttons: [
+          {
+            buttonId: `order_nokos_${operatorId}`,
+            buttonText: { displayText: "Order Sekarang" },
+            type: 1
+          }
+        ],
+        headerType: 1
+      });
+    }
+  }
+};

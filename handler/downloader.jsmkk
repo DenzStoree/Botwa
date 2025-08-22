@@ -1,0 +1,260 @@
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+const axios = require("axios");
+const userState = {}; // Menyimpan status user yg menunggu link
+
+module.exports = {
+  askForLink: async (sock, msg) => {
+    const sender = msg.key.remoteJid;
+    userState[sender] = true; // tandai user sedang menunggu link
+/*  const buttons = [
+    {
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: 'Download Instagram',
+        id: 'download_instagram'
+      })
+    },
+    {
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: 'Download TikTok',
+        id: 'download_tiktok'
+      })
+    },
+    {
+      name: 'single_select',
+      buttonParamsJson: JSON.stringify({
+        title: 'Pilih Platform',
+        sections: [
+          {
+            rows: [
+              {
+                title: 'Instagram',
+                id: 'download_instagram'
+              },
+              {
+                title: 'TikTok',
+                id: 'download_tiktok'
+              },
+              {
+                title: 'YouTube',
+                id: 'download_youtube'
+              }
+            ]
+          }
+        ]
+      })
+    }
+  ]
+
+  const mediaUrl = 'https://res.cloudinary.com/dtjjgiitl/image/upload/q_auto:good,f_auto,fl_progressive/v1753195933/qhqvjblzsxb78mssttya.jpg'
+
+  await sock.sendMessage(sender, buttons, msg, {
+    header: '🧲 Downloader Menu',
+    content: 'Silakan pilih platform yang ingin kamu download:',
+    footer: 'Powered by denzstore',
+    media: mediaUrl
+  })*/
+     await sock.sendMessage(sender, {
+  //image: { url: 'https://res.cloudinary.com/dtjjgiitl/image/upload/q_auto:good,f_auto,fl_progressive/v1753195933/qhqvjblzsxb78mssttya.jpg' }, // Ganti dengan link gambarmu
+  text: `🔗 Send url yg akan di download 
+suport url!
+📍 𝚈𝙾𝚄𝚃𝚄𝙱𝙴 𝙼𝙿3/𝙼𝙿⁴
+📍 𝚃𝙸𝙺𝚃𝙾𝙺
+📍 𝙸𝙽𝚂𝚃𝙰𝙶𝚁𝙰𝙼 𝙵𝙾𝚃𝙾/𝚅𝙸𝙳𝙴𝙾`
+});
+  },
+
+  handleInput: async (sock, msg) => {
+    const sender = msg.key.remoteJid;
+    if (!userState[sender]) return false;
+
+    const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text;
+    if (!text) return false;
+
+    // Setelah dapat input, hapus status menunggu input
+    delete userState[sender];
+
+    if (!/(tiktok\.com|instagram\.com|youtube\.com|youtu\.be|facebook.com|xnxx.com|spotify.com)/.test(text)) {
+      await sock.sendMessage(sender, { text: 'Link tidak valid. Kirim link Instagram atau TikTok.' });
+      return true;
+    }
+
+    await sock.sendMessage(sender, { text: '⏳ Sedang memproses...' });
+    try {
+   if(text.includes('spotify.com')){
+ const sport = await axios.get(`https://api.vreden.my.id/api/spotify?url=${encodeURIComponent(text)}`)
+ const datany = sport.data.result
+ const musicnya = datany.music
+ await sock.sendMessage(sender, {
+        audio: { url: musicnya },
+        mimetype: 'audio/mpeg',
+        ptt: true // true untuk voice note
+      }, { quoted: msg });
+} else if(text.includes('xnxx.com')){
+    const xnxn = await axios.get(`https://api.vreden.my.id/api/xnxxdl?query=${encodeURIComponent(text)}`)
+  const data = xnxn.data.result.result
+  const vid = data.files.low
+  await sock.sendMessage(sender, {
+              video: { url: vid },
+              caption: data.title
+            });
+} else if(text.includes('facebook.com')) {
+   const hasil = await axios.get(`https://api.vreden.my.id/api/fbdl?url=${encodeURIComponent(text)}`)
+  const datanya = hasil.data
+  const urlnya = datanya.data.hd_url
+  if (datanya.status === 200 && datanya.status) {
+   await sock.sendMessage(sender, {
+              video: { url: urlnya },
+              caption: 'Berikut videonya:'
+            });
+} else {
+     await sock.sendMessage(sender, { text: 'Gagal mendapatkan media.' });
+   }} else if (text.includes('instagram.com')) {
+        const res = await axios.get(`https://api.vreden.my.id/api/download/instagram2?url=${encodeURIComponent(text)}`);
+        const data = res.data;
+
+        if (data.status === 200 && data.result.status) {
+          const media = data.result.media[0];
+          if (media.type === 'video') {
+            await sock.sendMessage(sender, {
+              video: { url: media.url },
+              caption: 'Berikut videonya:'
+            });
+          } else {
+            await sock.sendMessage(sender, {
+              image: { url: media.url },
+              caption: 'Berikut fotonya:'
+            });
+          }
+        } else {
+          await sock.sendMessage(sender, { text: 'Gagal mendapatkan media Instagram.' });
+        }
+      } else if (text.includes('tiktok.com')) {
+        const res = await axios.get(`https://api.vreden.my.id/api/tiktok?url=${encodeURIComponent(text)}`);
+        const data = res.data;
+
+        if (data.status === 200 && data.result.status) {
+          const video = data.result.data.find(v => v.type === 'nowatermark_hd') || data.result.data[0];
+          await sock.sendMessage(sender, {
+            video: { url: video.url },
+            caption: 'Berikut videonya:'
+          });
+        } else {
+          await sock.sendMessage(sender, { text: 'Gagal mendapatkan media TikTok.' });
+        }
+      } else if (text.includes('youtube.com') || text.includes('youtu.be')) {
+  try {
+    const res = await axios.get(`https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(text)}`);
+    const data = res.data;
+
+    if (data.status === 200 && data.result.status) {
+      const { title, thumbnail, duration, author} = data.result.metadata;
+     /* const download = data.result.download.url
+    await sock.sendMessage(sender, {
+        audio: { url: download},
+        mimetype: 'audio/mpeg',
+        ptt: true // true untuk voice note
+      }, { quoted: msg });*/
+      await sock.sendMessage(sender, {
+        image: { url: thumbnail },
+        caption:
+          `🎬 *Judul:* ${title}\n` +
+          `⏱️ *Durasi:* ${duration.timestamp}\n`+
+          `👤 *Channel:* ${author.name}\n\n` +
+          `Silakan pilih format download:`,
+        buttons: [
+          {
+            buttonId: `ytmp3_${text}`,
+            buttonText: { displayText: '🔊 MP3 (VN)' },
+            type: 1
+          },
+          {
+            buttonId: `ytmp4_${text}`,
+            buttonText: { displayText: '🎥 MP4 (360p)' },
+            type: 1
+          }
+        ],
+        footer: 'Downloader by denz-official',
+        headerType: 4
+      });
+    } else {
+      await sock.sendMessage(sender, { text: '❌ Gagal ambil data video.' });
+    }
+  } catch (err) {
+    console.error('YT ERROR:', err.message);
+    await sock.sendMessage(sender, { text: '❌ Terjadi kesalahan saat akses API.' });
+  }
+} else {
+        await sock.sendMessage(sender, { text: 'Link tidak dikenali. Kirim ulang ya.' });
+      }
+    } catch (err) {
+      console.error(err);
+      await sock.sendMessage(sender, { text: 'Terjadi kesalahan saat mengunduh media.' });
+    }
+
+    return true;
+  },
+handleButton: async (sock, msg, id) => {
+  const sender = msg.key.remoteJid;
+
+  try {
+    if (id.startsWith('ytmp3_')) {
+      const link = id.replace('ytmp3_', '').replace(/_/g, ' ');
+      const res = await axios.get(`https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(link)}`);
+      const data = res.data?.result;
+      const download = data.download.url
+      if (!data || !download) {
+        await sock.sendMessage(sender, { text: `❌ Gagal mengambil data ytmp3 url anda ${download}`}, { quoted: msg });
+        return;
+      }
+
+      await sock.sendMessage(sender, {
+        text: `🎵 *YTMP3 Download:*\n\n*Judul:* ${data.metadata.title}\n*Durasi:* ${data.metadata.timestamp}\n*By:* ${data.metadata.author.name}\n\n_Sedang mengirim audio..._`,
+      }, { quoted: msg });
+
+      await sock.sendMessage(sender, {
+        audio: { url: download },
+        mimetype: 'audio/mpeg',
+        ptt: true // true untuk voice note
+      }, { quoted: msg });
+
+    } else if (id.startsWith("ytmp4_")) {
+  const query = id.split("_")[1]; // Ambil ID/link video
+  try {
+    const response = await axios.get(`https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(query)}`);
+    const res = response.data;
+
+    if (res?.status === 200 && res?.result?.download?.url) {
+      const video = res.result;
+      const { title, image, duration, views, author } = video.metadata;
+      const { url: downloadUrl, quality, filename } = video.download;
+
+      const captionInfo = `🎬 *${title}*\n` +
+                          `📺 *Channel:* ${author?.name || "-"}\n` +
+                          `⏱️ *Durasi:* ${duration?.timestamp || "-"}\n` +
+                          `👁️ *Views:* ${views?.toLocaleString() || "-"}\n` +
+                          `📥 *Kualitas:* ${quality}`;
+
+      // Kirim videonya
+      await sock.sendAlbumMessage(sender, [
+    { image: { url: image } },
+    { video: { url: downloadUrl}, caption: captionInfo}
+], { quoted: msg, delay: 2000 });
+
+    } else {
+      await sock.sendMessage(sender, { text: "❌ Gagal mendapatkan data video." });
+    }
+
+  } catch (err) {
+    console.error("YTMP4 Error:", err);
+    await sock.sendMessage(sender, { text: "⚠️ Terjadi kesalahan saat memproses permintaan." });
+  }
+   delete userState[sender];
+}
+  } catch (err) {
+    console.error('Error handleButton:', err);
+    await sock.sendMessage(sender, { text: '❌ Terjadi kesalahan saat mengunduh media.' }, { quoted: msg });
+  }
+}
+};

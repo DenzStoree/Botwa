@@ -1,0 +1,24 @@
+module.exports = {
+  prosesSuntik: async (sock, msg, session) => {
+    const sender = msg.key.remoteJid;
+    const state = session.get(sender);
+    if (!state || !state.ig) {
+      return sock.sendMessage(sender, { text: "⚠️ Session tidak ditemukan. Ulangi dari awal." });
+    }
+
+    try {
+      if (state.layanan === "like") {
+        const mediaId = await state.ig.media.getMediaIdByUrl(state.target);
+        await state.ig.media.like({ mediaId, moduleInfo: { module_name: 'profile' }, d: 0 });
+        session.delete(sender);
+        return sock.sendMessage(sender, { text: "✅ Like berhasil dikirim." });
+      }
+
+      // Tambahkan if lain untuk follow, views, dll
+
+    } catch (err) {
+      session.delete(sender);
+      return sock.sendMessage(sender, { text: `❌ Gagal saat menyuntik: ${err.message || err}` });
+    }
+  }
+};

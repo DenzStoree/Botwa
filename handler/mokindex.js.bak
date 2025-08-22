@@ -1,0 +1,42 @@
+const ping = require('./ping'); const menu = require('./menu'); const owner = require('./owner'); const orderNokos = require('./orderNokos'); const orderSuntik = require('./orderSuntik'); const statusNokos = require('./statusNokos'); const statusSuntik = require('./statusSuntik'); const layananNokos = require('./layananNokos'); const layananSuntik = require('./layananSuntik'); const saldoNokos = require('./saldoNokos'); const saldoSuntik = require('./saldoSuntik'); const topupNokos = require('./topupNokos'); const downloader = require('./downloader');
+
+module.exports = async (sock, msg) => { const isFromMe = msg.key.fromMe; if (isFromMe) return;
+
+const sender = msg.key.remoteJid; const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || null;
+
+// Tangani link downloader dulu
+ const handled = await downloader.handleInput(sock, msg); if (handled) return;
+
+// Tombol native/modern (interactive response) 
+if (msg.message?.interactiveResponseMessage) { const params = msg.message.interactiveResponseMessage.nativeFlowResponseMessage?.paramsJson; if (params) { const parsed = JSON.parse(params); const selectedId = parsed.selectedRowId || parsed.id; return await routeButton(sock, msg, selectedId); } }
+
+// Tombol klasik (buttonReplyMessage / buttonsResponseMessage / listResponseMessage)
+ if (msg.message?.buttonsResponseMessage) { const id = msg.message.buttonsResponseMessage.selectedButtonId; return await routeButton(sock, msg, id); }
+
+if (msg.message?.buttonReplyMessage || msg.message?.listResponseMessage) { const id = msg.message?.buttonReplyMessage?.selectedButtonId || msg.message?.listResponseMessage?.singleSelectReply?.selectedRowId; return await routeButton(sock, msg, id); }
+
+if (!text) return;
+
+// Perintah teks
+ if (text === 'menu') return await menu.handleMenu(sock, msg); if (text === 'owner') return await owner.handleMenu(sock, msg); };
+
+// ROUTING TOMBOL 
+async function routeButton(sock, msg, id) { if (!id) return;
+
+// Menu umum
+ if (id.startsWith('menu')) return await menu.handleButton(sock, msg, id); if (id.startsWith('owner')) return await owner.handleButton(sock, msg, id); if (id.startsWith('dl_')) return await downloader.handleButton(sock, msg, id);
+
+// id pengembalian
+ if (id.startsWith('hub_') || id.startsWith('faq_')) return await owner.handleButton(sock, msg, id);
+
+if (id.startsWith('bayar_') || id.startsWith('bay_')) return await topupNokos.handleButton(sock, msg, id);
+
+// NOKOS
+ if (id.startsWith('order_nokos')) return await orderNokos.handleButton(sock, msg, id); if (id.startsWith('layanan_nokos')) return await layananNokos.handleButton(sock, msg, id); if (id.startsWith('status_nokos')) return await statusNokos.handleButton(sock, msg, id); if (id.startsWith('saldo_nokos')) return await saldoNokos.handleButton(sock, msg, id); if (id.startsWith('topup_nokos')) return await topupNokos.handleButton(sock, msg, id);
+
+// SUNTIK
+ if (id.startsWith('saldo_suntik')) return await saldoSuntik.handleButton(sock, msg, id); if (id.startsWith('layanan_suntik')) return await layananSuntik.handleButton(sock, msg, id); if (id.startsWith('order_suntik')) return await orderSuntik.handleButton(sock, msg, id); if (id.startsWith('status_suntik')) return await statusSuntik.handleButton(sock, msg, id);
+
+// Tidak dikenal 
+return await sock.sendMessage(msg.key.remoteJid, { text: Fitur belum tersedia untuk ID: ${id}, }); }
+
