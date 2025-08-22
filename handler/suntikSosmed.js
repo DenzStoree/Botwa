@@ -1,7 +1,7 @@
 const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys"); const axios = require("axios");
 const owner = ['6283842155959@s.whatsapp.net','6285861398259@s.whatsapp.net']
 const API_ID = "20938"; // Ganti dengan ID asli 
-const API_KEY = "axfcdq-og9k7n-lhlw8w-9ragge-frmilq"; // Ganti dengan KEY asli
+const API_KEY = "abcfg_xfcdq-og9k7n-lhlw8w-9ragge-frmllq"; // Ganti dengan KEY asli
 const userSuntik = {};
 let layananCache = []; const dataUser = {};
 
